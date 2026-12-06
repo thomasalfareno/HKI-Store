@@ -624,6 +624,107 @@ try {
             }
             break;
 
+        case 'run_sql':
+            $sql_raw = trim((string) ($input['sql'] ?? ''));
+            if ($sql_raw === '') {
+                throw new Exception('Query SQL tidak boleh kosong.');
+            }
+            if (preg_match('/^\s*(DROP\s+DATABASE|CREATE\s+DATABASE|SHUTDOWN)\b/i', $sql_raw)) {
+                throw new Exception('Perintah tingkat server/database tersebut dinonaktifkan pada simulator.');
+            }
+            $t0 = microtime(true);
+            $columns = [];
+            $rows = [];
+            $total_rows = 0;
+            $has_result_set = false;
+            $affected_total = 0;
+            $statements = 0;
+            $is_write = (bool) preg_match('/\b(INSERT|UPDATE|DELETE|REPLACE|CREATE|ALTER|DROP|TRUNCATE|RENAME)\b/i', $sql_raw);
+
+            try {
+                if (!mysqli_multi_query($conn, $sql_raw)) {
+                    throw new mysqli_sql_exception(mysqli_error($conn), mysqli_errno($conn));
+                }
+                do {
+                    $statements++;
+                    if ($res = mysqli_store_result($conn)) {
+                        $has_result_set = true;
+                        $fields = mysqli_fetch_fields($res);
+                        $columns = array_map(fn($f) => $f->name, $fields ?: []);
+                        $all = mysqli_fetch_all($res, MYSQLI_ASSOC);
+                        $total_rows = count($all);
+                        $rows = array_slice($all, 0, 200);
+                        mysqli_free_result($res);
+                    } else {
+                        $aff = mysqli_affected_rows($conn);
+                        if ($aff > 0) {
+                            $affected_total += $aff;
+                        }
+                    }
+                } while (mysqli_more_results($conn) && mysqli_next_result($conn));
+
+                $elapsed_ms = round((microtime(true) - $t0) * 1000, 2);
+                $db_snap = null;
+                if ($is_write) {
+                    try {
+                        $db_snap = ambilSemuaTabel($conn);
+                    } catch (Throwable $_syncErr) {
+                        $db_snap = null;
+                    }
+                }
+                $msg_out = $has_result_set
+                    ? "Query berhasil ($total_rows baris, {$elapsed_ms} ms)."
+                    : "Query berhasil ($affected_total baris terpengaruh, {$elapsed_ms} ms).";
+
+                echo json_encode([
+                    'ok'             => true,
+                    'message'        => $msg_out,
+                    'duration_ms'    => $elapsed_ms,
+                    'has_result_set' => $has_result_set,
+                    'columns'        => $columns,
+                    'rows'           => $rows,
+                    'total_rows'     => $total_rows,
+                    'affected_rows'  => $affected_total,
+                    'statements'     => $statements,
+                    'mutated'        => $is_write,
+                    'db'             => $db_snap,
+                ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                exit;
+            } catch (Throwable $sqlErr) {
+                while (@mysqli_more_results($conn) && @mysqli_next_result($conn)) {
+                    if ($r = @mysqli_store_result($conn)) {
+                        mysqli_free_result($r);
+                    }
+                }
+                $elapsed_ms = round((microtime(true) - $t0) * 1000, 2);
+                $code = $sqlErr instanceof mysqli_sql_exception ? $sqlErr->getCode() : 0;
+                $raw_msg = $sqlErr->getMessage();
+                $friendly = terjemahkanErrorMysql($sqlErr);
+                $err_label = $code > 0 ? "#{$code} - {$raw_msg}" : $raw_msg;
+                if ($friendly !== $raw_msg) {
+                    $err_label .= " ({$friendly})";
+                }
+                $db_snap = null;
+                try {
+                    $db_snap = ambilSemuaTabel($conn);
+                } catch (Throwable $_syncErr) {
+                    $db_snap = null;
+                }
+                echo json_encode([
+                    'ok'             => false,
+                    'message'        => $err_label,
+                    'duration_ms'    => $elapsed_ms,
+                    'has_result_set' => false,
+                    'columns'        => [],
+                    'rows'           => [],
+                    'total_rows'     => 0,
+                    'affected_rows'  => 0,
+                    'mutated'        => false,
+                    'db'             => $db_snap,
+                ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                exit;
+            }
+
         default:
             throw new Exception("Aksi '$action' tidak dikenali.");
     }

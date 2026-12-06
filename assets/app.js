@@ -95,14 +95,16 @@ const PSAudio = (() => {
   let bootPlayed = false;
   try { muted = localStorage.getItem('playdisc_muted') === '1'; } catch (_e) {}
 
-  function ensureCtx() {
+  function ensureCtx(allowCreate = false, allowResume = allowCreate) {
     if (muted) return null;
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
+    const activated = !!(navigator.userActivation && navigator.userActivation.isActive);
     if (!ctx) {
+      if (!allowCreate && !activated) return null;
       try { ctx = new AC(); } catch (_e) { return null; }
     }
-    if (ctx.state === 'suspended') {
+    if (ctx.state === 'suspended' && (allowResume || activated)) {
       ctx.resume().catch(() => {});
     }
     return ctx;
@@ -116,77 +118,80 @@ const PSAudio = (() => {
     btn.title = muted ? 'Aktifkan efek suara' : 'Bisukan efek suara';
   }
 
-  function toggleMute() {
-    muted = !muted;
-    try { localStorage.setItem('playdisc_muted', muted ? '1' : '0'); } catch (_e) {}
-    syncMuteBtn();
-    if (!muted) {
-      ensureCtx();
-      playNavSfx();
-    }
+  function markIntroAudioActive() {
+    const intro = document.getElementById('ps-intro');
+    if (intro) intro.classList.add('audio-active');
   }
 
-  function playBootChime(forceUnlock = false) {
-    if (muted || bootPlayed) return false;
-    const ac = ensureCtx();
-    if (!ac) return false;
-    if (ac.state === 'suspended' && !forceUnlock) return false;
+  function synthBootChord(ac) {
+    if (!ac || ac.state !== 'running' || bootPlayed || muted) return false;
     bootPlayed = true;
-    const hint = document.getElementById('intro-sound-hint');
-    if (hint) hint.style.opacity = '0';
+    markIntroAudioActive();
 
     const now = ac.currentTime + 0.02;
+    const comp = ac.createDynamicsCompressor();
+    comp.threshold.value = -14;
+    comp.knee.value = 18;
+    comp.ratio.value = 4;
+    comp.attack.value = 0.01;
+    comp.release.value = 0.25;
+
     const master = ac.createGain();
     master.gain.setValueAtTime(0.0001, now);
-    master.gain.exponentialRampToValueAtTime(0.24, now + 0.35);
-    master.gain.exponentialRampToValueAtTime(0.0001, now + 2.85);
+    master.gain.linearRampToValueAtTime(0.32, now + 0.42);
+    master.gain.linearRampToValueAtTime(0.24, now + 1.35);
+    master.gain.exponentialRampToValueAtTime(0.0001, now + 2.95);
 
     const filter = ac.createBiquadFilter();
     filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(340, now);
-    filter.frequency.exponentialRampToValueAtTime(2600, now + 0.52);
-    filter.frequency.exponentialRampToValueAtTime(860, now + 2.5);
-    filter.Q.value = 1.1;
+    filter.frequency.setValueAtTime(260, now);
+    filter.frequency.exponentialRampToValueAtTime(3100, now + 0.56);
+    filter.frequency.exponentialRampToValueAtTime(920, now + 2.7);
+    filter.Q.value = 1.25;
 
     const delay = ac.createDelay(1.0);
-    delay.delayTime.value = 0.21;
+    delay.delayTime.value = 0.22;
     const fb = ac.createGain();
-    fb.gain.value = 0.34;
+    fb.gain.value = 0.36;
     delay.connect(fb);
     fb.connect(delay);
 
     filter.connect(master);
     filter.connect(delay);
     delay.connect(master);
-    master.connect(ac.destination);
+    master.connect(comp);
+    comp.connect(ac.destination);
 
     const padVoices = [
-      { freq: 146.83, type: 'sine', gain: 0.42, delay: 0 },
-      { freq: 220.00, type: 'triangle', gain: 0.26, delay: 0.04 },
-      { freq: 329.63, type: 'sine', gain: 0.22, delay: 0.09 },
-      { freq: 369.99, type: 'sine', gain: 0.19, delay: 0.15 },
-      { freq: 440.00, type: 'sine', gain: 0.21, delay: 0.21 }
+      { freq: 73.42, type: 'sine', gain: 0.46, delay: 0 },
+      { freq: 110.00, type: 'sine', gain: 0.32, delay: 0.02 },
+      { freq: 146.83, type: 'sine', gain: 0.36, delay: 0.04 },
+      { freq: 220.00, type: 'triangle', gain: 0.22, delay: 0.08 },
+      { freq: 329.63, type: 'sine', gain: 0.19, delay: 0.12 },
+      { freq: 369.99, type: 'sine', gain: 0.18, delay: 0.18 },
+      { freq: 440.00, type: 'sine', gain: 0.20, delay: 0.24 }
     ];
 
     padVoices.forEach(v => {
       const o = ac.createOscillator();
       const g = ac.createGain();
       o.type = v.type;
-      o.frequency.setValueAtTime(v.freq * 0.996, now + v.delay);
-      o.frequency.exponentialRampToValueAtTime(v.freq, now + v.delay + 0.45);
+      o.frequency.setValueAtTime(v.freq * 0.988, now + v.delay);
+      o.frequency.exponentialRampToValueAtTime(v.freq, now + v.delay + 0.46);
       g.gain.setValueAtTime(0.0001, now + v.delay);
-      g.gain.linearRampToValueAtTime(v.gain, now + v.delay + 0.28);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + 2.7);
+      g.gain.linearRampToValueAtTime(v.gain, now + v.delay + 0.32);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 2.85);
       o.connect(g);
       g.connect(filter);
       o.start(now + v.delay);
-      o.stop(now + 2.8);
+      o.stop(now + 2.95);
     });
 
     const bellNotes = [
-      { freq: 587.33, t: 0.16, gain: 0.14 },
-      { freq: 880.00, t: 0.28, gain: 0.11 },
-      { freq: 1174.66, t: 0.42, gain: 0.075 }
+      { freq: 587.33, t: 0.14, gain: 0.14 },
+      { freq: 739.99, t: 0.25, gain: 0.11 },
+      { freq: 880.00, t: 0.36, gain: 0.11 },
+      { freq: 1174.66, t: 0.50, gain: 0.08 }
     ];
     bellNotes.forEach(b => {
       const o = ac.createOscillator();
@@ -194,20 +199,66 @@ const PSAudio = (() => {
       o.type = 'sine';
       o.frequency.setValueAtTime(b.freq, now + b.t);
       g.gain.setValueAtTime(0.0001, now + b.t);
-      g.gain.exponentialRampToValueAtTime(b.gain, now + b.t + 0.04);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + b.t + 1.5);
+      g.gain.exponentialRampToValueAtTime(b.gain, now + b.t + 0.045);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + b.t + 1.65);
       o.connect(g);
       g.connect(filter);
       o.start(now + b.t);
-      o.stop(now + b.t + 1.6);
+      o.stop(now + b.t + 1.75);
     });
     return true;
   }
 
+  function toggleMute() {
+    muted = !muted;
+    try { localStorage.setItem('playdisc_muted', muted ? '1' : '0'); } catch (_e) {}
+    syncMuteBtn();
+    if (!muted) {
+      const ac = ensureCtx(true, true);
+      if (ac && ac.state === 'suspended') {
+        ac.resume().then(() => playNavSfx()).catch(() => {});
+      } else {
+        playNavSfx();
+      }
+    }
+  }
+
+  function playBootChime(forceUnlock = false) {
+    if (muted || bootPlayed) return false;
+    const ac = ensureCtx(forceUnlock, forceUnlock);
+    if (!ac) return false;
+    if (ac.state === 'running') {
+      return synthBootChord(ac);
+    }
+    if (forceUnlock) {
+      ac.resume().then(() => {
+        if (!bootPlayed && !muted && ac.state === 'running') {
+          synthBootChord(ac);
+        }
+      }).catch(() => {});
+    }
+    return false;
+  }
+
+  function tryAutoBoot() {
+    if (muted || bootPlayed) return false;
+    const ac = ensureCtx(true, false);
+    if (!ac) return false;
+    if (ac.state === 'running') {
+      return synthBootChord(ac);
+    }
+    ac.addEventListener('statechange', () => {
+      if (ac.state === 'running' && !bootPlayed && !muted && (!introClosed || introBootTapped)) {
+        synthBootChord(ac);
+      }
+    }, { once: true });
+    return false;
+  }
+
   function playNavSfx() {
     if (muted) return;
-    const ac = ensureCtx();
-    if (!ac || ac.state === 'suspended') return;
+    const ac = ensureCtx(false);
+    if (!ac || ac.state !== 'running') return;
     const now = ac.currentTime;
     const o = ac.createOscillator();
     const g = ac.createGain();
@@ -225,8 +276,13 @@ const PSAudio = (() => {
 
   function playCartAddSfx() {
     if (muted) return;
-    const ac = ensureCtx();
+    const ac = ensureCtx(true);
     if (!ac) return;
+    if (ac.state === 'suspended') {
+      ac.resume().then(() => { if (!muted && ac.state === 'running') playCartAddSfx(); }).catch(() => {});
+      return;
+    }
+    if (ac.state !== 'running') return;
     const now = ac.currentTime;
     const seq = [
       { f: 659.25, t: 0, d: 0.18, gain: 0.08 },
@@ -250,8 +306,13 @@ const PSAudio = (() => {
 
   function playCancelSfx() {
     if (muted) return;
-    const ac = ensureCtx();
+    const ac = ensureCtx(true);
     if (!ac) return;
+    if (ac.state === 'suspended') {
+      ac.resume().then(() => { if (!muted && ac.state === 'running') playCancelSfx(); }).catch(() => {});
+      return;
+    }
+    if (ac.state !== 'running') return;
     const now = ac.currentTime;
     const o1 = ac.createOscillator();
     const g1 = ac.createGain();
@@ -284,11 +345,14 @@ const PSAudio = (() => {
     syncMuteBtn();
     const unlock = () => {
       if (!muted) {
-        const ac = ensureCtx();
+        const ac = ensureCtx(true, true);
+        const allowIntroSound = !introClosed || introBootTapped;
         if (ac && ac.state === 'suspended') {
-          ac.resume().then(() => { if (!bootPlayed) playBootChime(true); }).catch(() => {});
-        } else if (!bootPlayed) {
-          playBootChime(true);
+          ac.resume().then(() => {
+            if (!bootPlayed && allowIntroSound) synthBootChord(ac);
+          }).catch(() => {});
+        } else if (ac && !bootPlayed && allowIntroSound) {
+          synthBootChord(ac);
         }
       }
       removeEventListener('pointerdown', unlock, true);
@@ -302,8 +366,10 @@ const PSAudio = (() => {
 
   return {
     get bootPlayed() { return bootPlayed; },
+    get isMuted() { return muted; },
     syncMuteBtn,
     toggleMute,
+    tryAutoBoot,
     playBootChime,
     playNavSfx,
     playCartAddSfx,
@@ -3712,26 +3778,48 @@ async function simResetDefault() {
 }
 
 let introClosed = false;
+let introBootTapped = false;
+let introBootTimer = 0;
+let introAutoTimer = 0;
 let introRaf = 0;
 
-function dismissIntro(immediate = false) {
-  if (!immediate) {
-    PSAudio.playBootChime(true);
-  }
+function finalizeIntroClose() {
   if (introClosed) return;
   introClosed = true;
+  clearTimeout(introAutoTimer);
+  clearTimeout(introBootTimer);
   const el = document.getElementById('ps-intro');
   if (!el) return;
-  if (immediate || REDUCED) {
-    cancelAnimationFrame(introRaf);
-    el.remove();
-    return;
-  }
   el.classList.add('out');
   setTimeout(() => {
     cancelAnimationFrame(introRaf);
     if (el.isConnected) el.remove();
   }, 680);
+}
+
+function dismissIntro(immediate = false, fromTap = false) {
+  if (introClosed) return;
+  clearTimeout(introAutoTimer);
+  const el = document.getElementById('ps-intro');
+  if (!el) {
+    introClosed = true;
+    return;
+  }
+  if (immediate || REDUCED) {
+    introClosed = true;
+    clearTimeout(introBootTimer);
+    cancelAnimationFrame(introRaf);
+    el.remove();
+    return;
+  }
+  if (fromTap && !introBootTapped && !PSAudio.bootPlayed && !PSAudio.isMuted) {
+    introBootTapped = true;
+    el.classList.add('audio-active', 'boot-glow');
+    PSAudio.playBootChime(true);
+    introBootTimer = setTimeout(finalizeIntroClose, 1050);
+    return;
+  }
+  finalizeIntroClose();
 }
 
 (function initPsIntro() {
@@ -3937,10 +4025,10 @@ function dismissIntro(immediate = false) {
   }
 
   introRaf = requestAnimationFrame(drawFrame);
-  PSAudio.playBootChime(false);
-  setTimeout(() => dismissIntro(false), 1950);
+  PSAudio.tryAutoBoot();
+  introAutoTimer = setTimeout(() => dismissIntro(false, false), 2450);
   addEventListener('keydown', e => {
-    if (e.key === 'Escape') dismissIntro(false);
+    if (e.key === 'Escape') dismissIntro(false, false);
   }, { once: true });
 })();
 
@@ -3948,3 +4036,4 @@ PSAudio.setupUnlock();
 showPage('shop');
 initDockAutoHide();
 requestAnimationFrame(() => syncNavGlider(false));
+window.__PLAYDISC_READY__ = true;

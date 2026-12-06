@@ -1,5 +1,10 @@
 <?php
 
+if (!empty($_SERVER['PATH_INFO']) && !empty($_SERVER['SCRIPT_NAME'])) {
+    header('Location: ' . $_SERVER['SCRIPT_NAME'], true, 302);
+    exit;
+}
+
 $config_file = __DIR__ . '/config/koneksi.php';
 
 $db_host  = 'localhost';
@@ -116,7 +121,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
   <link rel="icon" type="image/x-icon" href="favicon.ico">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
-  <link rel="stylesheet" href="assets/style.css">
+  <link rel="stylesheet" href="assets/style.css?v=<?= @filemtime(__DIR__ . '/assets/style.css') ?: '1' ?>">
   <style>
 .setup-shell {
       min-height: 100svh;

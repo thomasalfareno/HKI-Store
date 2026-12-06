@@ -161,12 +161,27 @@
       border-radius: 999px;
       font: 500 11px var(--mono);
       letter-spacing: 0.06em;
-      color: rgba(186, 230, 253, 0.78);
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid rgba(148, 163, 184, 0.22);
+      color: rgba(186, 230, 253, 0.86);
+      background: rgba(59, 130, 246, 0.14);
+      border: 1px solid rgba(96, 165, 250, 0.36);
+      box-shadow: 0 0 22px rgba(59, 130, 246, 0.22);
       opacity: 0;
       transform: translate3d(0, 8px, 0);
-      animation: introTextIn 0.7s var(--ease) 0.9s forwards;
+      animation: introTextIn 0.55s var(--ease) 0.42s forwards;
+      transition: opacity 0.28s var(--ease), transform 0.28s var(--ease);
+    }
+
+    #ps-intro.audio-active .intro-sound-hint {
+      opacity: 0;
+      animation: none;
+      transform: translate3d(0, 6px, 0) scale(0.95);
+      pointer-events: none;
+    }
+
+    #ps-intro.boot-glow .intro-emblem {
+      transform: scale(1.07);
+      filter: drop-shadow(0 16px 46px rgba(96, 165, 250, 0.88));
+      transition: transform 0.65s var(--ease), filter 0.65s var(--ease);
     }
 
     @keyframes introEmblemIn {

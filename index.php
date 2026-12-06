@@ -1,5 +1,10 @@
 <?php
 
+if (!empty($_SERVER['PATH_INFO']) && !empty($_SERVER['SCRIPT_NAME'])) {
+    header('Location: ' . $_SERVER['SCRIPT_NAME'], true, 302);
+    exit;
+}
+
 $config_file = __DIR__ . '/config/koneksi.php';
 if (!file_exists($config_file)) {
     header('Location: install.php');
@@ -23,6 +28,16 @@ try {
     header('Location: install.php');
     exit;
 }
+
+$v_manifest = @filemtime(__DIR__ . '/site.webmanifest') ?: '1';
+$v_css      = @filemtime(__DIR__ . '/assets/style.css') ?: '1';
+$v_js       = @filemtime(__DIR__ . '/assets/app.js') ?: '1';
+$missing_assets = [];
+foreach (['site.webmanifest', 'assets/style.css', 'assets/app.js'] as $req_rel) {
+    if (!is_file(__DIR__ . '/' . $req_rel)) {
+        $missing_assets[] = $req_rel;
+    }
+}
 ?>
 <!doctype html>
 <html lang="id">
@@ -42,11 +57,11 @@ try {
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
   <link rel="icon" type="image/x-icon" href="favicon.ico">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
-  <link rel="manifest" href="site.webmanifest">
-  <link rel="stylesheet" href="assets/style.css">
+  <link rel="manifest" href="site.webmanifest?v=<?= $v_manifest ?>" crossorigin="use-credentials">
+  <link rel="stylesheet" href="assets/style.css?v=<?= $v_css ?>">
 </head>
 <body data-page="shop">
-  <div id="ps-intro" onclick="dismissIntro()" aria-hidden="true">
+  <div id="ps-intro" onclick="dismissIntro(false, true)" aria-hidden="true">
     <canvas id="intro-canvas"></canvas>
     <div class="intro-center">
       <div class="intro-emblem">
@@ -223,9 +238,29 @@ try {
   </aside>
 
   <script>
-    window.__INITIAL_DB__ = <?= json_encode($initial_db, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>;
-    window.__DB_NAME__ = <?= json_encode($db_name) ?>;
+    window.__INITIAL_DB__ = <?= json_encode($initial_db, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) ?>;
+    window.__DB_NAME__ = <?= json_encode($db_name, JSON_HEX_TAG | JSON_HEX_AMP) ?>;
+    window.__MISSING_ASSETS__ = <?= json_encode($missing_assets, JSON_UNESCAPED_SLASHES) ?>;
   </script>
-  <script src="assets/app.js"></script>
+  <script src="assets/app.js?v=<?= $v_js ?>"></script>
+  <script>
+    (function () {
+      if (window.__PLAYDISC_READY__) return;
+      ['ps-intro', 'dock-peek-handle', 'sim-panel', 'sim-spotlight', 'sim-tag', 'cart-fx-layer', 'page-fx', 'sim-fab'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) el.style.display = 'none';
+      });
+      var box = document.createElement('div');
+      box.setAttribute('role', 'alert');
+      box.style.cssText = 'position:relative;z-index:9999;max-width:760px;margin:18px auto;padding:18px 20px;border-radius:14px;background:#111827;color:#f8fafc;border:1px solid #ef4444;font:14px/1.6 system-ui,-apple-system,sans-serif;box-shadow:0 16px 40px rgba(0,0,0,0.45)';
+      var missing = Array.isArray(window.__MISSING_ASSETS__) && window.__MISSING_ASSETS__.length
+        ? '<p style="margin:8px 0 0;color:#fca5a5">File tidak ditemukan di server: <code>' + window.__MISSING_ASSETS__.join('</code>, <code>') + '</code></p>'
+        : '';
+      box.innerHTML = '<strong style="font-size:15px;color:#fecaca">Aset aplikasi (assets/app.js atau assets/style.css) gagal dimuat</strong>'
+        + '<p style="margin:8px 0 0;color:#cbd5e1">Pastikan seluruh isi folder <code>playdisc_store</code> (termasuk folder <code>assets/</code> dan file <code>site.webmanifest</code>) sudah diekstrak sejajar dengan <code>index.php</code> di server/hosting, lalu muat ulang halaman (Ctrl+F5). Cek juga tab <em>Network</em> di DevTools (F12) untuk melihat status file yang gagal.</p>'
+        + missing;
+      document.body.insertBefore(box, document.body.firstChild);
+    })();
+  </script>
 </body>
 </html>
