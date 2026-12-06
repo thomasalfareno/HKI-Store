@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 250 64" fill="none">
+  <defs>
+    <linearGradient id="pd-case-w" x1="6" y1="9" x2="33" y2="55" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#3B82F6"/>
+      <stop offset="100%" stop-color="#1D4ED8"/>
+    </linearGradient>
+    <linearGradient id="pd-disc-w" x1="36" y1="12" x2="58" y2="52" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F8FAFC"/>
+      <stop offset="100%" stop-color="#CBD5E1"/>
+    </linearGradient>
+  </defs>
+  <path d="M 36.50 12.49 A 19.60 19.60 0 1 1 36.50 51.51 L 36.50 37.90 A 6.20 6.20 0 1 0 36.50 26.10 Z" fill="url(#pd-disc-w)"/>
+  <path d="M 49.92 16.14 A 19.60 19.60 0 0 1 57.70 28.60 L 47.66 30.37 A 9.40 9.40 0 0 0 43.93 24.40 Z" fill="#60A5FA" fill-opacity="0.45"/>
+  <path d="M 36.50 22.79 A 9.40 9.40 0 1 1 36.50 41.21 L 36.50 37.90 A 6.20 6.20 0 1 0 36.50 26.10 Z" fill="#64748B" fill-opacity="0.32"/>
+  <rect x="6" y="9" width="27" height="46" rx="6.5" fill="url(#pd-case-w)"/>
+  <path d="M 15.40 26.35 Q 15.40 24.60 16.85 25.58 L 24.95 31.02 Q 26.40 32.00 24.95 32.98 L 16.85 38.42 Q 15.40 39.40 15.40 37.65 Z" fill="#FFFFFF"/>
+  <text x="72" y="42" font-family="'Plus Jakarta Sans', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="33" font-weight="800" letter-spacing="-0.8" fill="#F8FAFC">Play<tspan fill="#60A5FA">Disc</tspan></text>
+</svg>
