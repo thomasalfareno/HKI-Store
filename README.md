@@ -98,7 +98,3 @@ Database `playdisc_store` terdiri dari 12 tabel berelasi:
 | `order_items` | Rincian item per pesanan beserta harga satuan saat transaksi |
 | `payments` | Catatan pembayaran pesanan (relasi 1 : 0..1 terhadap `orders`) |
 | `reviews` | Ulasan dan rating (1-5) pelanggan terhadap judul game |
-
-## Catatan Keamanan
-
-File `config/koneksi.php` dibuat secara lokal saat instalasi dan menyimpan kredensial database. Pastikan file tersebut tidak ikut terpublikasi ke repositori publik (tambahkan ke `.gitignore` jika menggunakan Git).
