@@ -106,7 +106,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $success_msg = "Database \"$db_name\" berhasil dibuat dan dihubungkan (" . count($tables_made) . " tabel aktif di MySQL/phpMyAdmin).";
         } catch (Throwable $e) {
             $error_msg = 'Gagal terhubung atau menginstal database: ' . $e->getMessage()
-                . ' — Pastikan modul MySQL pada XAMPP sudah berstatus Start (Running).';
+                . ' - Pastikan modul MySQL pada XAMPP sudah berstatus Start (Running).';
         }
     }
 }
@@ -117,7 +117,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#060911">
-  <title>Instalasi Database — PlayDisc Store</title>
+  <title>Instalasi Database - PlayDisc Store</title>
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
   <link rel="icon" type="image/x-icon" href="favicon.ico">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">

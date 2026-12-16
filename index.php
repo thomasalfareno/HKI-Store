@@ -45,14 +45,14 @@ foreach (['site.webmanifest', 'assets/style.css', 'assets/app.js'] as $req_rel) 
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#060911">
-  <title>PlayDisc Store — Physical Discs &amp; Digital Keys</title>
+  <title>PlayDisc Store - Physical Discs &amp; Digital Keys</title>
   <meta name="description" content="Toko game edisi kaset/disc fisik orisinal dan kode lisensi digital instan untuk PlayStation, Nintendo Switch, Xbox, dan PC.">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="PlayDisc Store — Physical Discs &amp; Digital Keys">
+  <meta property="og:title" content="PlayDisc Store - Physical Discs &amp; Digital Keys">
   <meta property="og:description" content="Koleksi edisi fisik kaset/disc orisinal &amp; kode lisensi digital instan untuk PlayStation, Nintendo Switch, Xbox, dan PC.">
   <meta property="og:image" content="assets/og-image.png">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="PlayDisc Store — Physical Discs &amp; Digital Keys">
+  <meta name="twitter:title" content="PlayDisc Store - Physical Discs &amp; Digital Keys">
   <meta name="twitter:image" content="assets/og-image.png">
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
   <link rel="icon" type="image/x-icon" href="favicon.ico">
@@ -208,7 +208,62 @@ foreach (['site.webmanifest', 'assets/style.css', 'assets/app.js'] as $req_rel) 
     <div class="sim-title" id="sim-title">Panduan Simulasi Interaktif SQL</div>
     <div id="sim-body">
       <div class="sim-task-box" id="sim-task">Ikuti petunjuk pada elemen yang ditandai.</div>
-      <pre class="sim-sql" id="sim-sql">SELECT * FROM games;</pre>
+      <div class="sim-sql-wrap" id="sim-sql-wrap">
+        <div class="sim-sql-tools">
+          <select id="sim-sql-preset" aria-label="Pilih template query SQL" onchange="applySimSqlPreset(this.value)">
+            <option value="">Template Query Rubrik SBD (Pilih)...</option>
+            <optgroup label="Umum">
+              <option value="step">Query Langkah Aktif</option>
+              <option value="tables">SHOW TABLES (12 Tabel PDM)</option>
+            </optgroup>
+            <optgroup label="Anggota 1 - Syauqi (Katalog &amp; Stok)">
+              <option value="a1_j1">[JOIN 1] Katalog + Penerbit + Platform</option>
+              <option value="a1_j2">[JOIN 2] Pemetaan Game M:N Genre</option>
+              <option value="a1_g1">[GROUP BY 1] Statistik Media (DVD vs Digital)</option>
+              <option value="a1_g2">[GROUP BY 2] Jumlah Game &amp; Stok per Penerbit</option>
+              <option value="a1_s1">[SUBQUERY 1] Harga di Atas Rata-rata Katalog</option>
+              <option value="a1_s2">[SUBQUERY 2] Varian Belum Pernah Dibeli</option>
+            </optgroup>
+            <optgroup label="Anggota 2 - Jawad (Pelanggan &amp; Ulasan)">
+              <option value="a2_j1">[JOIN 1] Ulasan Pelanggan + Kota + Game</option>
+              <option value="a2_j2">[JOIN 2] Semua Pelanggan &amp; Pesanannya</option>
+              <option value="a2_g1">[GROUP BY 1] Rata-rata Rating per Game</option>
+              <option value="a2_g2">[GROUP BY 2] Pelanggan &amp; Order per Kota</option>
+              <option value="a2_s1">[SUBQUERY 1] Pelanggan Belum Pernah Order</option>
+              <option value="a2_s2">[SUBQUERY 2] Game yang Sudah Diulas</option>
+            </optgroup>
+            <optgroup label="Anggota 3 - Alfareno (Order &amp; Pembayaran)">
+              <option value="a3_j1">[JOIN 1] Rincian Item &amp; Subtotal Pesanan</option>
+              <option value="a3_j2">[JOIN 2] Status Order, Pembayaran &amp; Staf</option>
+              <option value="a3_g1">[GROUP BY 1] Unit Terjual &amp; Omzet per Kota</option>
+              <option value="a3_g2">[GROUP BY 2] Rekap Pembayaran per Metode</option>
+              <option value="a3_s1">[SUBQUERY 1] Pembayaran di Atas Rata-rata</option>
+              <option value="a3_s2">[SUBQUERY 2] Order Belum Dibayar (1:0..1)</option>
+            </optgroup>
+            <optgroup label="Anggota 4 - Abhista (Platform &amp; Admin)">
+              <option value="a4_j1">[JOIN 1] Penjualan Varian per Platform</option>
+              <option value="a4_j2">[JOIN 2] Log Penanganan Order oleh Admin</option>
+              <option value="a4_g1">[GROUP BY 1] Total Unit &amp; Omzet per Platform</option>
+              <option value="a4_g2">[GROUP BY 2] Beban Kerja Staf Admin</option>
+              <option value="a4_s1">[SUBQUERY 1] Game dari Penerbit asal Japan</option>
+              <option value="a4_s2">[SUBQUERY 2] Game Harga Termahal (Nested MAX)</option>
+            </optgroup>
+            <optgroup label="Uji Constraint &amp; Transaksi (Tahap E)">
+              <option value="test_uk">[TOLAK #1062] Uji UNIQUE Email Ganda</option>
+              <option value="test_chk">[TOLAK #4025] Uji CHECK Rating = 7</option>
+              <option value="test_fk">[TOLAK #1451] Uji ON DELETE RESTRICT</option>
+              <option value="test_tx">[ROLLBACK] Uji Transaksi Atomik</option>
+            </optgroup>
+          </select>
+          <div class="sim-sql-btns">
+            <button class="btn-sm" type="button" onclick="resetSimSqlToStep()" title="Kembalikan ke query langkah aktif">Reset</button>
+            <button class="btn-sm" type="button" id="sim-sql-copy" onclick="copySimSql()" title="Salin query SQL ke clipboard">Salin</button>
+            <button class="btn-sm buy" type="button" id="sim-sql-run" onclick="runManualSql()" title="Jalankan query SQL ke MySQL (Ctrl+Enter)">Jalankan</button>
+          </div>
+        </div>
+        <textarea class="sim-sql-editor" id="sim-sql" rows="4" spellcheck="false" aria-label="Editor Query SQL Manual" placeholder="Tulis atau ubah query SQL di sini (Ctrl+Enter untuk menjalankan)..." onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter'){event.preventDefault();runManualSql();}"></textarea>
+        <div class="sim-sql-result" id="sim-sql-result"></div>
+      </div>
       <div class="sim-controls">
         <div class="btn-row">
           <button class="btn-sm" id="sim-undo-btn" onclick="simUndo()" disabled title="Batalkan aksi terakhir (Undo ke MySQL)">
